@@ -14,6 +14,7 @@ import '../preferences.dart';
 import 'services_list_screen.dart';
 import 'tracking_screen.dart';
 import '../settings_screen.dart';
+import '../widgets/adaptive_layout.dart';
 import 'package:flutter_background_geolocation/flutter_background_geolocation.dart' as bg;
 
 /// الشاشة الرئيسية بعد تسجيل الدخول: قائمة التشغيلات كافتراضية + تنقل سفلي للتتبع والإعدادات.
@@ -111,11 +112,17 @@ class _HomeShellState extends State<HomeShell> {
     final isRepMan = _isRepMan;
     final l = AppLocalizations.of(context)!;
     final roleLabel = isRepMan ? l.roleRepMan : l.roleDriver;
-    final shell = Scaffold(
+    final barEdge = VerticalBarEdge.of(context);
+    final viewPadding = MediaQuery.viewPaddingOf(context);
+    void selectTab(int i) => setState(() => _currentIndex = i);
+
+    final content = Scaffold(
       body: Column(
         children: [
           SafeArea(
             bottom: false,
+            // Without a top status bar the header would touch the screen edge.
+            minimum: const EdgeInsets.only(top: 8),
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(12, 4, 8, 2),
@@ -261,10 +268,50 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ],
       ),
-      bottomNavigationBar: _PremiumNavBar(
+      bottomNavigationBar:
+          barEdge != null
+              ? null
+              : _PremiumNavBar(
+                currentIndex: _currentIndex,
+                onTap: selectTab,
+                items: _tabData,
+              ),
+    );
+
+    Widget verticalBar(double width) => SizedBox(
+      key: const ValueKey('vertical-bar'),
+      width: width,
+      child: _PremiumNavBar(
+        axis: Axis.vertical,
         currentIndex: _currentIndex,
-        onTap: (i) => setState(() => _currentIndex = i),
+        onTap: selectTab,
         items: _tabData,
+      ),
+    );
+
+    // The tree keeps the same shape with and without the vertical bar, so
+    // folding or rotating never recreates the tabs and loses their state.
+    // The outer widget is a Material rather than a Scaffold so snack bars
+    // attach to [content] and do not cover the vertical tabs.
+    final shell = Material(
+      color: cs.surface,
+      child: Row(
+        // The bar edge is physical, so it must not flip in Arabic.
+        textDirection: TextDirection.ltr,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (barEdge == VerticalBarEdge.left) verticalBar(viewPadding.left),
+          Expanded(
+            key: const ValueKey('content'),
+            child: MediaQuery.removePadding(
+              context: context,
+              removeLeft: barEdge == VerticalBarEdge.left,
+              removeRight: barEdge == VerticalBarEdge.right,
+              child: content,
+            ),
+          ),
+          if (barEdge == VerticalBarEdge.right) verticalBar(viewPadding.right),
+        ],
       ),
     );
     return TourScope(tour: _tour, child: shell);
@@ -292,10 +339,18 @@ class _PremiumNavBar extends StatelessWidget {
   final ValueChanged<int> onTap;
   final List<_NavItemData> items;
 
+  /// Horizontal at the bottom, or vertical inside the iPhone Duo status bar.
+  final Axis axis;
+
+  /// Kept free at both ends of the vertical bar: depending on rotation the
+  /// camera sits at either end, and the safe area is identical in both cases.
+  static const double _cameraExtent = 84;
+
   const _PremiumNavBar({
     required this.currentIndex,
     required this.onTap,
     required this.items,
+    this.axis = Axis.horizontal,
   });
 
   @override
@@ -311,6 +366,38 @@ class _PremiumNavBar extends StatelessWidget {
       (key: TourKeys.tabSettings, title: l.tourTabSettingsTitle, body: l.tourTabSettingsBody),
     ];
     final bottomPadding = MediaQuery.of(context).viewPadding.bottom;
+
+    Widget tab(int i, {EdgeInsets targetPadding = EdgeInsets.zero}) => TourStep(
+      stepKey: tourSteps[i].key,
+      title: tourSteps[i].title,
+      description: tourSteps[i].body,
+      targetPadding: targetPadding,
+      child: _NavItem(
+        icon: items[i].icon,
+        activeIcon: items[i].activeIcon,
+        label: labels[i],
+        selected: i == currentIndex,
+        onTap: () => onTap(i),
+      ),
+    );
+
+    if (axis == Axis.vertical) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: _cameraExtent),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          // Scrolls only if large text makes the tabs taller than the bar.
+          child: SingleChildScrollView(
+            reverse: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [for (var i = 0; i < items.length; i++) tab(i)],
+            ),
+          ),
+        ),
+      );
+    }
 
     return ClipRRect(
       child: BackdropFilter(
@@ -334,24 +421,15 @@ class _PremiumNavBar extends StatelessWidget {
           ),
           padding: EdgeInsets.only(bottom: bottomPadding, top: 6),
           child: Row(
-            children: List.generate(items.length, (i) {
-              final selected = i == currentIndex;
-              return Expanded(
-                child: TourStep(
-                  stepKey: tourSteps[i].key,
-                  title: tourSteps[i].title,
-                  description: tourSteps[i].body,
-                  targetPadding: const EdgeInsets.symmetric(vertical: 2),
-                  child: _NavItem(
-                    icon: items[i].icon,
-                    activeIcon: items[i].activeIcon,
-                    label: labels[i],
-                    selected: selected,
-                    onTap: () => onTap(i),
+            children: [
+              for (var i = 0; i < items.length; i++)
+                Expanded(
+                  child: tab(
+                    i,
+                    targetPadding: const EdgeInsets.symmetric(vertical: 2),
                   ),
                 ),
-              );
-            }),
+            ],
           ),
         ),
       ),

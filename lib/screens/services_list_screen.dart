@@ -15,6 +15,7 @@ import '../models/service_order.dart';
 import '../onboarding/product_tour.dart';
 import '../onboarding/tour_step.dart';
 import '../theme/brand.dart';
+import '../widgets/adaptive_layout.dart';
 import '../widgets/brand_loading_indicator.dart';
 
 class ServicesListScreen extends StatefulWidget {
@@ -351,60 +352,38 @@ class _ServicesListScreenState extends State<ServicesListScreen> {
                 onPressed: () => _loadServices(userInitiated: true),
               ),
             ),
-            _ViewState.content => ListView.builder(
-              padding: const EdgeInsets.all(12),
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              itemCount: _filteredOrders.length,
-              itemBuilder: (context, index) {
-                // The walkthrough highlights the topmost card and its action.
-                final isTourAnchor = index == 0;
-                Widget child = _ServiceOrderCard(
-                  order: _filteredOrders[index],
-                  colorScheme: colorScheme,
-                  startLabel: l.startButton,
-                  endLabel: l.endButton,
-                  onStart: () => _onStartOrder(_filteredOrders[index]),
-                  onEnd: () => _onEndOrder(_filteredOrders[index]),
-                  tourActionDescription:
-                      isTourAnchor
-                          ? (_requiresMeterInput
-                              ? l.tourServiceActionBodyDriver
-                              : l.tourServiceActionBodyRepMan)
-                          : null,
-                );
-                if (isTourAnchor) {
-                  child = TourStep(
-                    stepKey: TourKeys.serviceCard,
-                    title: l.tourServiceCardTitle,
-                    description: l.tourServiceCardBody,
-                    targetRadius: 20,
-                    child: child,
-                  );
-                }
-
-                final disableAnimations =
-                    MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-                if (disableAnimations) return child;
-
-                // Subtle staggered entrance (fade + slide) for a production feel.
-                final delayMs = (index.clamp(0, 8)) * 35;
-                return TweenAnimationBuilder<double>(
-                  key: ValueKey(
-                    'order_${_filteredOrders[index].sOSubId}_${_filteredOrders[index].trackerStatus}',
+            _ViewState.content => LayoutBuilder(
+              builder: (context, constraints) {
+                final columns =
+                    constraints.maxWidth >= kTwoColumnMinWidth ? 2 : 1;
+                final count = _filteredOrders.length;
+                return ListView.builder(
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    12,
+                    12,
+                    12 + MediaQuery.paddingOf(context).bottom,
                   ),
-                  tween: Tween(begin: 0, end: 1),
-                  duration: Duration(milliseconds: 320 + delayMs),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, t, _) {
-                    final y = (1 - t) * 10;
-                    return Opacity(
-                      opacity: t,
-                      child: Transform.translate(
-                        offset: Offset(0, y),
-                        child: child,
-                      ),
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  itemCount: (count / columns).ceil(),
+                  itemBuilder: (context, row) {
+                    if (columns == 1) return _buildOrderItem(context, row);
+                    final first = row * 2;
+                    // Rows instead of a grid: card heights vary with content.
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _buildOrderItem(context, first)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child:
+                              first + 1 < count
+                                  ? _buildOrderItem(context, first + 1)
+                                  : const SizedBox.shrink(),
+                        ),
+                      ],
                     );
                   },
                 );
@@ -413,6 +392,56 @@ class _ServicesListScreenState extends State<ServicesListScreen> {
           },
         ),
       ),
+    );
+  }
+
+  Widget _buildOrderItem(BuildContext context, int index) {
+    final l = AppLocalizations.of(context)!;
+    final order = _filteredOrders[index];
+    // The walkthrough highlights the topmost card and its action.
+    final isTourAnchor = index == 0;
+    Widget child = _ServiceOrderCard(
+      order: order,
+      colorScheme: Theme.of(context).colorScheme,
+      startLabel: l.startButton,
+      endLabel: l.endButton,
+      onStart: () => _onStartOrder(order),
+      onEnd: () => _onEndOrder(order),
+      tourActionDescription:
+          isTourAnchor
+              ? (_requiresMeterInput
+                  ? l.tourServiceActionBodyDriver
+                  : l.tourServiceActionBodyRepMan)
+              : null,
+    );
+    if (isTourAnchor) {
+      child = TourStep(
+        stepKey: TourKeys.serviceCard,
+        title: l.tourServiceCardTitle,
+        description: l.tourServiceCardBody,
+        targetRadius: 20,
+        child: child,
+      );
+    }
+
+    final disableAnimations =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (disableAnimations) return child;
+
+    // Subtle staggered entrance (fade + slide) for a production feel.
+    final delayMs = (index.clamp(0, 8)) * 35;
+    return TweenAnimationBuilder<double>(
+      key: ValueKey('order_${order.sOSubId}_${order.trackerStatus}'),
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 320 + delayMs),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, _) {
+        final y = (1 - t) * 10;
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(offset: Offset(0, y), child: child),
+        );
+      },
     );
   }
 

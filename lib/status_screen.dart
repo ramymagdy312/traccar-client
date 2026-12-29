@@ -62,16 +62,22 @@ class _StatusScreenState extends State<StatusScreen> {
           ),
         ],
       ),
-      body: ListView.builder(
-        reverse: true,
-        itemCount: _logs.length,
-        itemBuilder: (_, index) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8.0),
-          child: Text(
-            _logs[index],
-            style: TextStyle(
-              fontSize: 10,
-              fontFamily: 'monospace',
+      // Lists only avoid vertical insets on their own; the iPhone Duo status
+      // bar is on the side.
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: ListView.builder(
+          reverse: true,
+          itemCount: _logs.length,
+          itemBuilder: (_, index) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8.0),
+            child: Text(
+              _logs[index],
+              style: TextStyle(
+                fontSize: 10,
+                fontFamily: 'monospace',
+              ),
             ),
           ),
         ),

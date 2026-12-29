@@ -15,6 +15,7 @@ import 'package:wakelock_partial_android/wakelock_partial_android.dart';
 import 'l10n/app_localizations.dart';
 import 'onboarding/product_tour.dart';
 import 'preferences.dart';
+import 'widgets/adaptive_layout.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -719,33 +720,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
-          children: [
-            _buildPageHeader(context),
-            const SizedBox(height: 6),
-            _sectionCard(
-              context,
-              title: l.settingsSectionGeneral,
-              children: [
-                _buildLanguageTile(context),
-                _buildThemeModeTile(context),
-                if (tour != null) _buildTourTile(context, tour),
-                _buildAppVersionTile(context),
-                _buildLogoutTile(context),
-              ],
-            ),
-            _sectionCard(
-              context,
-              title: l.settingsSectionLocation,
-              children: locationChildren,
-            ),
-            _sectionCard(
-              context,
-              title: l.settingsSectionAdvanced,
-              children: advancedChildren,
-            ),
-          ],
+        child: MaxWidthBox(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+            children: [
+              _buildPageHeader(context),
+              const SizedBox(height: 6),
+              _sectionCard(
+                context,
+                title: l.settingsSectionGeneral,
+                children: [
+                  _buildLanguageTile(context),
+                  _buildThemeModeTile(context),
+                  if (tour != null) _buildTourTile(context, tour),
+                  _buildAppVersionTile(context),
+                  _buildLogoutTile(context),
+                ],
+              ),
+              _sectionCard(
+                context,
+                title: l.settingsSectionLocation,
+                children: locationChildren,
+              ),
+              _sectionCard(
+                context,
+                title: l.settingsSectionAdvanced,
+                children: advancedChildren,
+              ),
+            ],
+          ),
         ),
       ),
     );
